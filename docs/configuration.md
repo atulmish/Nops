@@ -39,11 +39,14 @@ working directory is not the app folder, pass
 | Option | Description |
 |---|---|
 | `UseSopsEnvironment` (default `true`) | Use `SOPS_AGE_KEY`, `SOPS_AGE_KEY_FILE` and `$XDG_CONFIG_HOME/sops/age/keys.txt` (`~/.config`, `~/Library/Application Support` or `%AppData%`), like the sops CLI |
-| `AgeIdentities` | `AGE-SECRET-KEY-...` strings or paths to age key files |
+| `AgeIdentities` | `AGE-SECRET-KEY-...` or `AGE-SECRET-KEY-PQ-...` strings, or paths to age key files |
 | `PgpKeys` | `(byte[] key, string? passphrase)` tuples, armored or binary secret keys |
 | `MasterKeys` | Any `IMasterKeyProvider`, e.g. cloud KMS keys ([Cloud KMS setup](cloud-kms.md)) |
 
 All configured sources are tried together; each distinct age key is tried once.
+
+Post-quantum hybrid age keys (`age-keygen -pq`, age 1.3 or later) work everywhere an age key does. Creating files for
+them needs `sops` 3.12 or later. See the [security model](security-model.md) before mixing them with other recipients.
 
 ## Options
 

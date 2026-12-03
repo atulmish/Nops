@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Post-quantum hybrid age recipients (`mlkem768x25519`, ML-KEM-768 with X25519) and their `AGE-SECRET-KEY-PQ-1...` identities, checked against the 19 hybrid C2SP age test vectors. The implementation uses BouncyCastle and adds no dependency
 - Every library now also targets `net11.0` (alongside `net8.0` and `net10.0`). The repository SDK pin moves to .NET SDK 11.
 - `Nops.Templates`: `dotnet new nops-webapi` and `dotnet new nops-worker` accept `--Framework net11.0`. The Dockerfile uses the Ubuntu 26.04 (`resolute`) base image for .NET 11, because .NET 11 images are not published for `noble`
 - OpenSSF Best Practices badge (passing level) in the README

@@ -53,13 +53,14 @@ public class RobustnessTests
         YamlDotNet.Core.YamlException or
         AgeDecryptor.AgeIdentityMismatchException;
 
-    [Fact]
-    public void CorruptedAgeFiles_FailOnlyWithAgeErrors()
+    [Theory]
+    [InlineData("armor_x25519", "AGE-SECRET-KEY-1EGTZVFFV20835NWYV6270LXYVK2VKNX2MMDKWYKLMGR48UAWX40Q2P2LM0")]
+    [InlineData("hybrid", "AGE-SECRET-KEY-PQ-1HZLGZUPT4ETPKDEV8HSGFDCYZ4E522W0A7PU2LHT8EH9W6YLNC3SW78XKG")]
+    public void CorruptedAgeFiles_FailOnlyWithAgeErrors(string vectorName, string key)
     {
-        var vector = File.ReadAllBytes(Path.Combine(FixtureDir, "age-cctv", "armor_x25519"));
+        var vector = File.ReadAllBytes(Path.Combine(FixtureDir, "age-cctv", vectorName));
         var body = vector[(System.Text.Encoding.Latin1.GetString(vector).IndexOf("\n\n", StringComparison.Ordinal) + 2)..];
-        Assert.True(AgeDecryptor.TryParseIdentity(
-            "AGE-SECRET-KEY-1EGTZVFFV20835NWYV6270LXYVK2VKNX2MMDKWYKLMGR48UAWX40Q2P2LM0", out var scalar));
+        Assert.True(AgeIdentity.TryParse(key, out var identity));
         var random = new Random(20261025);
 
         var accepted = 0;
@@ -68,7 +69,7 @@ public class RobustnessTests
             var mutated = Mutate(body, random);
             try
             {
-                AgeDecryptor.Decrypt(mutated, scalar);
+                AgeDecryptor.Decrypt(mutated, identity);
                 accepted++;
             }
             catch (Exception ex) when (ex is InvalidDataException or AgeDecryptor.AgeIdentityMismatchException)

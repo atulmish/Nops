@@ -11,6 +11,7 @@ public class AgeIdentityLoaderTests
 {
     private const string KeyA = "AGE-SECRET-KEY-1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     private const string KeyB = "AGE-SECRET-KEY-1BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+    private const string HybridKey = "AGE-SECRET-KEY-PQ-1CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC";
 
     [Fact]
     public void SopsEnvironment_ReadsKeyKeyFileAndDefaultFile()
@@ -19,7 +20,7 @@ public class AgeIdentityLoaderTests
         try
         {
             var keyFile = Path.Combine(dir.FullName, "explicit.txt");
-            File.WriteAllText(keyFile, $"# created: test\n{KeyB}\n");
+            File.WriteAllText(keyFile, $"# created: test\n{KeyB}\n{HybridKey}\n");
 
             var defaultFile = Path.Combine(dir.FullName, "sops", "age", "keys.txt");
             Directory.CreateDirectory(Path.GetDirectoryName(defaultFile)!);
@@ -27,7 +28,7 @@ public class AgeIdentityLoaderTests
 
             var env = new Dictionary<string, string?>
             {
-                ["SOPS_AGE_KEY"] = $"# comment\n{KeyA}",
+                ["SOPS_AGE_KEY"] = $"# comment\n{KeyA}\n{HybridKey}",
                 ["SOPS_AGE_KEY_FILE"] = keyFile,
                 ["XDG_CONFIG_HOME"] = dir.FullName,
             };
@@ -35,7 +36,7 @@ public class AgeIdentityLoaderTests
             var keys = AgeIdentityLoader.LoadFromSopsEnvironment(
                 name => env.GetValueOrDefault(name), File.Exists).ToList();
 
-            Assert.Equal(new[] { KeyA, KeyB, KeyA }, keys);
+            Assert.Equal(new[] { KeyA, HybridKey, KeyB, HybridKey, KeyA }, keys);
         }
         finally
         {

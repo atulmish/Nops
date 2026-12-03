@@ -22,13 +22,15 @@ This page states what Nops guarantees, how the implementation was verified, and 
 | Check | What it covers |
 |---|---|
 | Real `sops` output | Every fixture is written by `sops` 3.13 and decrypted by `sops` in CI, and by Nops in the test suite. |
-| C2SP age test vectors | The 101 vectors that use an X25519 identity: every file that must be accepted is, and every file that must be rejected is. They cover armor, stanza parsing, the header MAC and the STREAM payload. |
+| C2SP age test vectors | The 120 vectors that use an X25519 or hybrid identity: every file that must be accepted is, and every file that must be rejected is. They cover armor, stanza parsing, the header MAC and the STREAM payload. |
 | Cross-check against the `age` tool | Files produced by `age` (empty, 64 KiB, 128 KiB and larger payloads, armored and binary, several recipients) decrypt byte for byte. Flipped, truncated, extended and reordered inputs are rejected. |
 | Hostile input | Large and highly repetitive headers are rejected in linear time. A randomised mutation test and property-based tests (FsCheck) run in CI. They corrupt valid files and feed random text and bytes to the age, YAML, JSON, dotenv and INI parsers, and assert that only the documented exception types ever escape. |
 | Test coverage | More than 95% of lines are covered, and CI fails below that. |
 | Static analysis | CodeQL runs on every change and weekly, and dependencies are reviewed on pull requests. |
 
-The age implementation supports X25519 recipients only, which is what `sops` uses to wrap its data key. Passphrase (scrypt), post-quantum and plugin recipients are not supported and fail with a clear error.
+The age implementation supports X25519 and post-quantum hybrid (`mlkem768x25519`) recipients, which is what `sops` uses to wrap its data key. Passphrase (scrypt) and plugin recipients are not supported and fail with a clear error.
+
+Hybrid recipients combine ML-KEM-768 with X25519, so the data key stays protected unless both are broken. ML-KEM, X25519 and SHA-3 come from BouncyCastle, which is managed code. `sops` wraps the data key separately for every recipient, so a file that also lists an X25519 recipient, or a key of any other type that is not post-quantum, is not protected against a future quantum computer.
 
 ## Supply chain
 
@@ -42,6 +44,7 @@ The age implementation supports X25519 recipients only, which is what `sops` use
 
 ## Known limits
 
+- BouncyCastle retains its own copies of the ML-KEM seed and expanded private key. Nops cannot wipe those copies after use. The garbage collector reclaims them.
 - There has been no independent third-party security audit. The age and MAC code is small and heavily tested, and reviews are welcome. Please open an issue or a private advisory.
 - Nops only decrypts. It cannot create or edit encrypted files.
 - Configuration values are strings in memory, as with any .NET configuration source, and are not zeroed after use.

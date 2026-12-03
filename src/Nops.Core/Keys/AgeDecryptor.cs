@@ -5,22 +5,19 @@ using System.Security.Cryptography;
 using System.Text;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Crypto.Parameters;
-using Org.BouncyCastle.Math.EC.Rfc7748;
 using BcChaCha20Poly1305 = Org.BouncyCastle.Crypto.Modes.ChaCha20Poly1305;
 
 namespace Nops.Core.Keys;
 
 /// <summary>
-/// Decryption of age (age-encryption.org/v1) files for X25519 identities, which is what sops
-/// uses to wrap its data key. Implements the header (stanzas and HMAC) and the
+/// Decryption of age (age-encryption.org/v1) files for X25519 and post-quantum hybrid identities,
+/// which is what sops uses to wrap its data key. Implements the header (stanzas and HMAC) and the
 /// ChaCha20-Poly1305 STREAM payload as specified at https://age-encryption.org/v1 and is
-/// checked against the C2SP age test vectors. Passphrase (scrypt), post-quantum and
-/// plugin recipients are not supported.
+/// checked against the C2SP age test vectors. Passphrase (scrypt) and plugin recipients are not
+/// supported.
 /// </summary>
 internal static class AgeDecryptor
 {
-    public const string SecretKeyHrp = "age-secret-key-";
-
     private const string Intro = "age-encryption.org/v1";
     private const int FileKeySize = 16;
     private const int TagSize = 16;
@@ -28,30 +25,17 @@ internal static class AgeDecryptor
     private const int BytesPerBodyLine = 48;
     private const int MacSize = 32;
 
-    private sealed record Stanza(string Type, string[] Args, byte[] Body);
+    internal sealed record Stanza(string Type, string[] Args, byte[] Body);
 
     /// <summary>The file is well formed but none of its stanzas is addressed to the identity.</summary>
     internal sealed class AgeIdentityMismatchException(string message) : Exception(message);
-
-    /// <summary>Parse an <c>AGE-SECRET-KEY-1...</c> string into the 32-byte X25519 scalar.</summary>
-    public static bool TryParseIdentity(string text, out byte[] scalar)
-    {
-        scalar = [];
-        var s = text.Trim();
-        if (s != s.ToUpperInvariant())
-            return false;
-        if (!AgeBech32.TryDecode(s, out var hrp, out var data) || hrp != SecretKeyHrp || data.Length != 32)
-            return false;
-        scalar = data;
-        return true;
-    }
 
     /// <summary>
     /// Decrypt an age file (binary or armored) with the given identity.
     /// Throws <see cref="InvalidDataException"/> when the file is malformed, the identity does not
     /// match, or authentication fails.
     /// </summary>
-    public static byte[] Decrypt(byte[] file, ReadOnlySpan<byte> identityScalar)
+    public static byte[] Decrypt(byte[] file, AgeIdentity identity)
     {
         var data = AgeArmor.LooksArmored(file) ? AgeArmor.Decode(file) : file;
 
@@ -64,17 +48,12 @@ internal static class AgeDecryptor
                 throw new InvalidDataException("age: an scrypt recipient must be the only recipient.");
         }
 
-        // BouncyCastle's X25519 API takes arrays: make one copy and wipe it when done.
-        var scalar = identityScalar.ToArray();
-        var publicKey = new byte[32];
-        X25519.ScalarMultBase(scalar, 0, publicKey, 0);
-
         byte[]? fileKey = null;
         try
         {
             foreach (var stanza in header)
             {
-                fileKey = UnwrapX25519(stanza, scalar, publicKey);
+                fileKey = identity.Unwrap(stanza);
                 if (fileKey != null)
                     break;
             }
@@ -98,7 +77,6 @@ internal static class AgeDecryptor
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(scalar);
             if (fileKey != null)
                 CryptographicOperations.ZeroMemory(fileKey);
         }
@@ -169,39 +147,17 @@ internal static class AgeDecryptor
         }
     }
 
-    /// <summary>Returns the file key, or null when the stanza is not addressed to this identity.</summary>
-    private static byte[]? UnwrapX25519(Stanza stanza, byte[] identityScalar, byte[] publicKey)
+    /// <summary>
+    /// Decrypt the body of a recipient stanza. Returns null when it does not authenticate, which means
+    /// that the stanza is addressed to another identity.
+    /// </summary>
+    internal static byte[]? OpenFileKey(byte[] key, byte[] nonce, byte[] body)
     {
-        if (stanza.Type != "X25519")
-            return null;
-        if (stanza.Args.Length != 1)
-            throw new InvalidDataException("age: malformed X25519 recipient stanza.");
-
-        var share = DecodeRawBase64(stanza.Args[0]);
-        if (share.Length != 32)
-            throw new InvalidDataException("age: malformed X25519 share.");
-
-        var shared = new byte[32];
-        if (!X25519.CalculateAgreement(identityScalar, 0, share, 0, shared, 0))
-            throw new InvalidDataException("age: X25519 share produced a degenerate shared secret.");
-
-        var salt = new byte[64];
-        share.CopyTo(salt, 0);
-        publicKey.CopyTo(salt, 32);
-        var wrapKey = Hkdf(shared, salt, "age-encryption.org/v1/X25519"u8);
-        CryptographicOperations.ZeroMemory(shared);
-
-        if (stanza.Body.Length != FileKeySize + TagSize)
+        // Checked before decrypting to prevent partitioning oracle attacks.
+        if (body.Length != FileKeySize + TagSize)
             throw new InvalidDataException("age: wrapped file key has unexpected length.");
 
-        try
-        {
-            return ChaChaOpen(wrapKey, new byte[12], stanza.Body, 0, stanza.Body.Length);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(wrapKey);
-        }
+        return ChaChaOpen(key, nonce, body, 0, body.Length);
     }
 
     private static byte[] DecryptPayload(byte[] data, int payloadStart, byte[] fileKey)
@@ -261,7 +217,7 @@ internal static class AgeDecryptor
         }
     }
 
-    private static byte[] Hkdf(byte[] ikm, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> info)
+    internal static byte[] Hkdf(byte[] ikm, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> info)
     {
         var key = new byte[32];
         HKDF.DeriveKey(HashAlgorithmName.SHA256, ikm, key, salt, info);
@@ -310,7 +266,7 @@ internal static class AgeDecryptor
     }
 
     /// <summary>Strict, canonical, unpadded standard base64 (the form used throughout age headers).</summary>
-    private static byte[] DecodeRawBase64(string s)
+    internal static byte[] DecodeRawBase64(string s)
     {
         if (s.Contains('=') || s.Length % 4 == 1)
             throw new InvalidDataException("age: malformed base64.");
