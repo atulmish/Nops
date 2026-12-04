@@ -6,6 +6,8 @@
 
 **Secret key:** See `AGE-TEST-KEY.txt` in this directory.
 
+The post-quantum hybrid key is in `AGE-HYBRID-TEST-KEY.txt`.
+
 These keys are used ONLY for generating and decrypting test fixtures. Never use in production.
 
 ## Fixture Files
@@ -30,6 +32,7 @@ Each encrypted fixture `X.sops.<ext>` has an expected plaintext `X.sops.<ext>.pl
 | `pgp.sops.yaml` | YAML | PGP recipient whose data key is encrypted to the `[E]` subkey (`PGP-TEST-KEY.asc`) |
 | `special-floats.sops.yaml` | YAML | Unencrypted `.nan` / `.inf` / `-.inf` |
 | `footcomments.sops.yaml` | YAML | Foot comments at block ends, comments inside sequences (`encrypted_comment_regex`) |
+| `hybrid.sops.yaml` | YAML | Post-quantum hybrid age recipient (`mlkem768x25519`), written by sops 3.13.3 |
 
 ## Usage
 
@@ -41,7 +44,8 @@ sops --decrypt secrets.sops.yaml
 ```
 
 `AGE-TEST-KEY.txt` holds three TEST-ONLY identities. The single-recipient
-fixtures use Key A; `multi-keygroup.sops.yaml` requires any two of Keys A/B/C.
+fixtures use Key A; `multi-keygroup.sops.yaml` requires any two of Keys A/B/C. `hybrid.sops.yaml` uses the key in `AGE-HYBRID-TEST-KEY.txt`
+and needs sops 3.12 or later.
 
 `PGP-TEST-KEY.asc` is a TEST-ONLY OpenPGP key (no passphrase) with a separate
 encryption subkey; its primary fingerprint is in the file header.

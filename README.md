@@ -41,7 +41,7 @@
 | If you are... | What Nops gives you |
 |---|---|
 | **A platform or Kubernetes engineer** | No `sops` binary, shell or init step in the image. It runs on distroless and chiseled images, on Windows, and outside Kubernetes. |
-| **A security engineer** | The file's MAC is verified before any value is returned, decrypted values stay in memory, and the age implementation is checked against the 101 official test vectors and against real `sops` output. See the [security model](https://github.com/atulmish/Nops/blob/main/docs/security-model.md). |
+| **A security engineer** | The file's MAC is verified before any value is returned, decrypted values stay in memory, and the age implementation is checked against the 120 official test vectors and against real `sops` output. See the [security model](https://github.com/atulmish/Nops/blob/main/docs/security-model.md). |
 | **An application developer** | One line, `AddSops("secrets.sops.yaml")`, then `IConfiguration`, `IOptions<T>`, layering and reload work as they always have. |
 
 You keep encrypting and editing secrets with the `sops` CLI as usual and commit the encrypted files. Your app decrypts them in-process at startup:
@@ -204,14 +204,14 @@ To report a vulnerability, see [SECURITY.md](https://github.com/atulmish/Nops/bl
 | | |
 |---|---|
 | Formats | YAML, JSON, dotenv, INI, binary |
-| Master keys | age (X25519), PGP, AWS KMS, GCP KMS, Azure Key Vault, HashiCorp Vault Transit |
+| Master keys | age (X25519 and post-quantum hybrid), PGP, AWS KMS, GCP KMS, Azure Key Vault, HashiCorp Vault Transit |
 | sops features | MAC verification, key groups + Shamir threshold, `unencrypted_suffix` / `encrypted_suffix`, `unencrypted_regex` / `encrypted_regex`, comment regexes, `mac_only_encrypted`, YAML anchors and comments |
 | Configuration | Reload on change, optional files, multiple files layered in order, max file size |
 
 ### Not supported (yet)
 
 - **Encrypting or editing.** Nops only decrypts; use the `sops` CLI to create and change files.
-- `SOPS_AGE_KEY_CMD`, age SSH identities, age plugins, passphrase (scrypt) and post-quantum age recipients.
+- `SOPS_AGE_KEY_CMD`, age SSH identities, age plugins and passphrase (scrypt) age recipients.
 - PGP keys from a gpg keyring or agent: pass the secret key bytes instead.
 
 Relative file paths are resolved against the current working directory.

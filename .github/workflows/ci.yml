@@ -109,7 +109,7 @@ jobs:
           # Fixtures are generated with the committed TEST-ONLY keys. The
           # multi-keygroup fixture requires two of the three identities, so always
           # include the committed keys (optionally alongside a CI-provided key).
-          committed=$(grep AGE-SECRET-KEY tests/Nops.Core.Tests/Fixtures/AGE-TEST-KEY.txt | tr '\n' ' ')
+          committed=$(grep -h AGE-SECRET-KEY tests/Nops.Core.Tests/Fixtures/AGE-*TEST-KEY.txt | tr '\n' ' ')
           export SOPS_AGE_KEY="${SOPS_TEST_AGE_KEY:-} $committed"
           # pgp.sops.yaml is encrypted to the committed TEST-ONLY PGP key.
           gpg --batch --import tests/Nops.Core.Tests/Fixtures/PGP-TEST-KEY.asc

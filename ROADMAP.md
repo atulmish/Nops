@@ -7,7 +7,6 @@ This is the direction for Nops after 1.1. Items are not promises or dates. Their
 - **More age key sources.** Support `SOPS_AGE_KEY_CMD`, age SSH identities and passphrase (scrypt) recipients, so every way the `sops` CLI finds an age key also works in Nops.
 - **Loading from a stream.** Read an encrypted file from an embedded resource, a `Stream` or a byte array, for hosts where the file is not on disk.
 - **.NET Aspire and Azure Functions.** A tested sample for each, with the recommended key delivery.
-- **Post-quantum age recipients.** Support the hybrid recipients introduced in recent age releases, once `sops` can produce them.
 
 ## Later
 

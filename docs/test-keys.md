@@ -9,6 +9,7 @@ Test keys are stored in:
 ```text
 tests/Nops.Core.Tests/Fixtures/
 ├── AGE-TEST-KEY.txt           # Age private identities (Bech32), TEST ONLY
+├── AGE-HYBRID-TEST-KEY.txt    # Post-quantum hybrid age identity, TEST ONLY
 ├── PGP-TEST-KEY.asc           # OpenPGP secret key (no passphrase), TEST ONLY
 └── README.md                  # Notes about the test-only keys
 ```
@@ -43,11 +44,17 @@ Used to:
 - Decrypt test fixtures in CI (`sops decrypt`)
 - Verify Nops decryption matches `sops decrypt` output
 
+`AGE-HYBRID-TEST-KEY.txt` holds one TEST-ONLY post-quantum hybrid identity, which
+encrypts `hybrid.sops.yaml`. It is a separate file because `sops` before 3.12 rejects a
+whole key file that contains a hybrid identity.
+
 ### Generating a New Age Test Key
 
 ```bash
 age-keygen -o key-A.txt
 # Copy the public key to fixture YAML files as recipient
+
+age-keygen -pq -o key-hybrid.txt   # hybrid key, needs age 1.3 or later
 ```
 
 ## PGP Test Key
@@ -110,7 +117,8 @@ Encrypted fixtures use these keys:
 | `pgp.sops.yaml` | PGP | Data key encrypted to the PGP encryption subkey |
 | `typed-values.sops.yaml` | Age | Nested sequences, nulls, empty lists, time, float and bool values |
 | `pgp-passphrase.enc.yaml` | PGP (passphrase) | Passphrase-protected key, see above (not checked by CI's gpg step) |
-| `age-cctv/*` | Age | 101 vectors from the C2SP age test suite, run by `AgeCctvTests` |
+| `hybrid.sops.yaml` | Age (hybrid) | Post-quantum `mlkem768x25519` recipient |
+| `age-cctv/*` | Age | 120 vectors from the C2SP age test suite, run by `AgeCctvTests` |
 
 ## CI Verification
 
@@ -122,7 +130,7 @@ CI verifies fixtures match plaintext:
     SOPS_TEST_AGE_KEY: ${{ secrets.SOPS_TEST_AGE_KEY }}
   run: |
     # The multi-keygroup fixture needs two of the three committed identities.
-    committed=$(grep AGE-SECRET-KEY tests/Nops.Core.Tests/Fixtures/AGE-TEST-KEY.txt | tr '\n' ' ')
+    committed=$(grep -h AGE-SECRET-KEY tests/Nops.Core.Tests/Fixtures/AGE-*TEST-KEY.txt | tr '\n' ' ')
     export SOPS_AGE_KEY="${SOPS_TEST_AGE_KEY:-} $committed"
     for f in tests/Nops.Core.Tests/Fixtures/*.sops.*; do
       plain="${f}.plain"

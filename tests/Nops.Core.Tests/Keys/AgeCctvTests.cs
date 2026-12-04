@@ -5,7 +5,7 @@ using Nops.Core.Keys;
 namespace Nops.Core.Tests.Keys;
 
 /// <summary>
-/// Runs the age decryptor against the C2SP/CCTV age test vectors that use an X25519 identity.
+/// Runs the age decryptor against the C2SP/CCTV age test vectors that use an X25519 or hybrid identity.
 /// Every vector that is not <c>expect: success</c> must be rejected.
 /// </summary>
 public class AgeCctvTests
@@ -19,7 +19,7 @@ public class AgeCctvTests
             .Select(f => new object[] { Path.GetFileName(f) });
 
     [Fact]
-    public void VectorsArePresent() => Assert.True(Vectors().Count() >= 100);
+    public void VectorsArePresent() => Assert.Equal(120, Vectors().Count());
 
     [Theory]
     [MemberData(nameof(Vectors))]
@@ -42,21 +42,31 @@ public class AgeCctvTests
             body = inflated.ToArray();
         }
 
-        var identity = headers["identity"].Single();
-        Assert.True(AgeDecryptor.TryParseIdentity(identity, out var scalar));
-
-        var expect = headers["expect"].Single();
-        if (expect == "success")
+        // A vector may list several identities: the first one that does not simply fail to match decides.
+        Exception? failure = null;
+        byte[]? plaintext = null;
+        Assert.NotEmpty(headers["identity"]);
+        foreach (var text in headers["identity"])
         {
-            var plaintext = AgeDecryptor.Decrypt(body, scalar);
-            Assert.Equal(headers["payload"].Single(), Convert.ToHexString(SHA256.HashData(plaintext)).ToLowerInvariant());
+            Assert.True(AgeIdentity.TryParse(text, out var parsed));
+            using var identity = parsed;
+            failure = Record.Exception(() => plaintext = AgeDecryptor.Decrypt(body, identity));
+            if (failure is not AgeDecryptor.AgeIdentityMismatchException)
+                break;
         }
-        else
+
+        switch (headers["expect"].Single())
         {
-            var ex = Assert.ThrowsAny<Exception>(() => AgeDecryptor.Decrypt(body, scalar));
-            Assert.True(
-                ex is InvalidDataException or AgeDecryptor.AgeIdentityMismatchException,
-                $"unexpected exception type {ex.GetType().Name}: {ex.Message}");
+            case "success":
+                Assert.Null(failure);
+                Assert.Equal(headers["payload"].Single(), Convert.ToHexString(SHA256.HashData(plaintext!)).ToLowerInvariant());
+                break;
+            case "no match":
+                Assert.IsType<AgeDecryptor.AgeIdentityMismatchException>(failure);
+                break;
+            default:
+                Assert.IsType<InvalidDataException>(failure);
+                break;
         }
     }
 

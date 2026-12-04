@@ -4,45 +4,56 @@ namespace Nops.Core.Tests.Keys;
 
 public class AgeIdentityParsingTests
 {
-    // Test-only key from the age test vectors.
+    // Test-only keys from the age test vectors.
     private const string Key = "AGE-SECRET-KEY-1EGTZVFFV20835NWYV6270LXYVK2VKNX2MMDKWYKLMGR48UAWX40Q2P2LM0";
+    private const string HybridKey = "AGE-SECRET-KEY-PQ-1HZLGZUPT4ETPKDEV8HSGFDCYZ4E522W0A7PU2LHT8EH9W6YLNC3SW78XKG";
 
     [Fact]
-    public void ParsesValidIdentity()
+    public void ParsesValidIdentities()
     {
-        Assert.True(AgeDecryptor.TryParseIdentity(Key, out var scalar));
-        Assert.Equal(32, scalar.Length);
+        Assert.True(AgeIdentity.TryParse(Key, out var x25519));
+        Assert.IsType<AgeX25519Identity>(x25519);
+        Assert.True(AgeIdentity.TryParse(HybridKey, out var hybrid));
+        Assert.IsType<AgeHybridIdentity>(hybrid);
     }
 
-    [Fact]
-    public void ToleratesSurroundingWhitespace() =>
-        Assert.True(AgeDecryptor.TryParseIdentity($"  {Key}\n", out _));
+    [Theory]
+    [InlineData(Key)]
+    [InlineData(HybridKey)]
+    public void ToleratesSurroundingWhitespace(string key) =>
+        Assert.True(AgeIdentity.TryParse($"  {key}\n", out _));
 
     [Theory]
     [InlineData("")]
     [InlineData("AGE-SECRET-KEY-1")]
     [InlineData("age1ysj5akk3pp2sd0pazqw0xd4ysj3tkhh27e0wkwee82scz9hep3nsq0ey4g")]           // a recipient, not an identity
-    [InlineData("AGE-SECRET-KEY-PQ-1HZLGZUPT4ETPKDEV8HSGFDCYZ4E522W0A7PU2LHT8EH9W6YLNC3SW78XKG")] // post-quantum identity
-    public void RejectsOtherInput(string text) => Assert.False(AgeDecryptor.TryParseIdentity(text, out _));
+    [InlineData("AGE-SECRET-KEY-PQ-1")]
+    public void RejectsOtherInput(string text) => Assert.False(AgeIdentity.TryParse(text, out _));
 
-    [Fact]
-    public void RejectsBadChecksum()
+    [Theory]
+    [InlineData(Key)]
+    [InlineData(HybridKey)]
+    public void RejectsBadChecksum(string key)
     {
-        var corrupted = Key[..^1] + (Key[^1] == 'Q' ? 'P' : 'Q');
-        Assert.False(AgeDecryptor.TryParseIdentity(corrupted, out _));
+        var corrupted = key[..^1] + (key[^1] == 'Q' ? 'P' : 'Q');
+        Assert.False(AgeIdentity.TryParse(corrupted, out _));
     }
 
-    [Fact]
-    public void RejectsLowercaseAndMixedCase()
+    [Theory]
+    [InlineData(Key)]
+    [InlineData(HybridKey)]
+    public void RejectsLowercaseAndMixedCase(string key)
     {
-        Assert.False(AgeDecryptor.TryParseIdentity(Key.ToLowerInvariant(), out _));
-        Assert.False(AgeDecryptor.TryParseIdentity(Key[..40] + Key[40..].ToLowerInvariant(), out _));
+        Assert.False(AgeIdentity.TryParse(key.ToLowerInvariant(), out _));
+        Assert.False(AgeIdentity.TryParse(key[..40] + key[40..].ToLowerInvariant(), out _));
     }
 }
 
 public class AgeMasterKeyTests
 {
     private const string Key = "AGE-SECRET-KEY-1EGTZVFFV20835NWYV6270LXYVK2VKNX2MMDKWYKLMGR48UAWX40Q2P2LM0";
+
+    private const string HybridKey = "AGE-SECRET-KEY-PQ-1HZLGZUPT4ETPKDEV8HSGFDCYZ4E522W0A7PU2LHT8EH9W6YLNC3SW78XKG";
 
     private static string Vector(string name)
     {
@@ -58,6 +69,10 @@ public class AgeMasterKeyTests
     [Fact]
     public async Task FileForAnotherKey_ReturnsNull() =>
         Assert.Null(await new AgeMasterKey(Key).DecryptShareAsync(Vector("x25519_no_match")));
+
+    [Fact]
+    public async Task HybridKeyAndX25519File_ReturnsNull() =>
+        Assert.Null(await new AgeMasterKey(HybridKey).DecryptShareAsync(Vector("armor_x25519")));
 
     [Fact]
     public async Task InvalidPrivateKey_ReturnsNull() =>

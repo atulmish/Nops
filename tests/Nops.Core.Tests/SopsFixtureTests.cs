@@ -78,6 +78,23 @@ public class SopsFixtureTests
     }
 
     [Fact]
+    public async Task HybridYaml_DecryptsAndVerifiesMac_WithPostQuantumIdentity()
+    {
+        var dict = await SopsFile.DecryptToDictionaryAsync(
+            ReadFixture("hybrid.sops.yaml"), "yaml", Options(Path.Combine(FixtureDir, "AGE-HYBRID-TEST-KEY.txt")));
+
+        Assert.Equal("localhost", dict["database:host"]);
+        Assert.Equal("5432", dict["database:port"]);
+        Assert.Equal("super-secret-password", dict["database:password"]);
+        Assert.Equal("my-api-key-12345", dict["api_key"]);
+    }
+
+    [Fact]
+    public async Task HybridYaml_WithUnrelatedX25519Identity_Throws() =>
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            SopsFile.DecryptToDictionaryAsync(ReadFixture("hybrid.sops.yaml"), "yaml", Options()));
+
+    [Fact]
     public async Task MultiKeygroupYaml_DecryptsAndVerifiesMac_WithTwoOfThreeShares()
     {
         // Real 2-of-3 Shamir secret sharing: key A and key B must combine.
