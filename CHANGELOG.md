@@ -6,12 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-04
+
 ### Added
 
 - Post-quantum hybrid age recipients (`mlkem768x25519`, ML-KEM-768 with X25519) and their `AGE-SECRET-KEY-PQ-1...` identities, checked against the 19 hybrid C2SP age test vectors. The implementation uses BouncyCastle and adds no dependency
 - Every library now also targets `net11.0` (alongside `net8.0` and `net10.0`). The repository SDK pin moves to .NET SDK 11.
 - `Nops.Templates`: `dotnet new nops-webapi` and `dotnet new nops-worker` accept `--Framework net11.0`. The Dockerfile uses the Ubuntu 26.04 (`resolute`) base image for .NET 11, because .NET 11 images are not published for `noble`
 - OpenSSF Best Practices badge (passing level) in the README
+
+### Changed
+
+- Dependency updates: AWSSDK.Core 4.1.1.2, AWSSDK.KeyManagementService 4.1.1.1 and Google.Cloud.Kms.V1 3.28.0
 
 ## [1.1.1] - 2026-10-25
 
@@ -117,7 +123,8 @@ Initial preview release.
 - Samples for minimal API and configuration usage
 - Documentation: quickstart, configuration reference, cloud KMS setup, test keys
 
-[Unreleased]: https://github.com/atulmish/Nops/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/atulmish/Nops/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/atulmish/Nops/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/atulmish/Nops/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/atulmish/Nops/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/atulmish/Nops/compare/v1.0.0-preview.1...v1.0.0
