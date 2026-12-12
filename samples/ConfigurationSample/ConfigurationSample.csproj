@@ -10,8 +10,9 @@
 
   <ItemGroup>
     <!-- In your app: <PackageReference Include="Nops.Configuration" Version="1.0.0" /> -->
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
     <ProjectReference Include="..\..\src\Nops.Configuration\Nops.Configuration.csproj" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations" Version="11.0.0" />
   </ItemGroup>
 
